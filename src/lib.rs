@@ -1,7 +1,9 @@
 pub mod client;
 pub mod decode;
 pub mod hex;
+pub mod jsonout;
 pub mod mbap;
+pub mod output;
 pub mod pdu;
 pub mod scan;
 
