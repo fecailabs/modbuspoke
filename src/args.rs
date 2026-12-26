@@ -1,6 +1,6 @@
+use crate::codes::FunctionCode;
 use crate::hex;
 use crate::mbap::{HEADER_LEN, MAX_LENGTH};
-use crate::pdu::FunctionCode;
 use std::fmt;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -313,7 +313,7 @@ fn parse_read(flags: &RawFlags) -> Result<ReadArgs, CliError> {
     host_flag(flags)?;
     let function = flags
         .function
-        .unwrap_or(crate::pdu::READ_HOLDING_REGISTERS_ID);
+        .unwrap_or(crate::codes::READ_HOLDING_REGISTERS_ID);
     let fc = FunctionCode::from_id(function)
         .ok_or_else(|| CliError::Usage(format!("mode read takes -f 1|2|3|4, got {function}")))?;
     if !fc.is_read() {
@@ -338,18 +338,18 @@ fn parse_write(flags: &RawFlags) -> Result<WriteArgs, CliError> {
     host_flag(flags)?;
     let address = flags.address.ok_or(CliError::MissingFlag("--addr"))?;
     let payload = match flags.function {
-        Some(crate::pdu::WRITE_SINGLE_COIL_ID) => WritePayload::Coil(coil_value(flags)?),
-        Some(crate::pdu::WRITE_SINGLE_REGISTER_ID) | None => {
+        Some(crate::codes::WRITE_SINGLE_COIL_ID) => WritePayload::Coil(coil_value(flags)?),
+        Some(crate::codes::WRITE_SINGLE_REGISTER_ID) | None => {
             WritePayload::Register(flags.value.ok_or(CliError::MissingFlag("--value"))?)
         }
-        Some(crate::pdu::WRITE_MULTIPLE_COILS_ID) => {
+        Some(crate::codes::WRITE_MULTIPLE_COILS_ID) => {
             let raw = flags
                 .values
                 .as_deref()
                 .ok_or(CliError::MissingFlag("--values"))?;
             WritePayload::Coils(coil_list(raw)?)
         }
-        Some(crate::pdu::WRITE_MULTIPLE_REGISTERS_ID) => {
+        Some(crate::codes::WRITE_MULTIPLE_REGISTERS_ID) => {
             let raw = flags
                 .values
                 .as_deref()

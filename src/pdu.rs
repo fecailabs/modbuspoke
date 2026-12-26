@@ -1,129 +1,15 @@
 use std::fmt;
 
-pub const READ_COILS_ID: u8 = 1;
-pub const READ_DISCRETE_INPUTS_ID: u8 = 2;
-pub const READ_HOLDING_REGISTERS_ID: u8 = 3;
-pub const READ_INPUT_REGISTERS_ID: u8 = 4;
-pub const WRITE_SINGLE_COIL_ID: u8 = 5;
-pub const WRITE_SINGLE_REGISTER_ID: u8 = 6;
-pub const WRITE_MULTIPLE_COILS_ID: u8 = 15;
-pub const WRITE_MULTIPLE_REGISTERS_ID: u8 = 16;
+use crate::codes::{
+    FunctionCode, WRITE_MULTIPLE_COILS_ID, WRITE_MULTIPLE_REGISTERS_ID, WRITE_SINGLE_COIL_ID,
+    WRITE_SINGLE_REGISTER_ID,
+};
+use crate::exceptions::Exception;
 
 pub const COIL_ON: u16 = 0xFF00;
 pub const COIL_OFF: u16 = 0x0000;
-pub const MAX_BIT_READ: u16 = 2000;
-pub const MAX_REGISTER_READ: u16 = 125;
 pub const MAX_WRITE_BITS: u16 = 1968;
 pub const MAX_WRITE_REGISTERS: u16 = 123;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FunctionCode {
-    ReadCoils,
-    ReadDiscreteInputs,
-    ReadHoldingRegisters,
-    ReadInputRegisters,
-    WriteSingleCoil,
-    WriteSingleRegister,
-    WriteMultipleCoils,
-    WriteMultipleRegisters,
-}
-
-impl FunctionCode {
-    pub const fn id(self) -> u8 {
-        match self {
-            FunctionCode::ReadCoils => READ_COILS_ID,
-            FunctionCode::ReadDiscreteInputs => READ_DISCRETE_INPUTS_ID,
-            FunctionCode::ReadHoldingRegisters => READ_HOLDING_REGISTERS_ID,
-            FunctionCode::ReadInputRegisters => READ_INPUT_REGISTERS_ID,
-            FunctionCode::WriteSingleCoil => WRITE_SINGLE_COIL_ID,
-            FunctionCode::WriteSingleRegister => WRITE_SINGLE_REGISTER_ID,
-            FunctionCode::WriteMultipleCoils => WRITE_MULTIPLE_COILS_ID,
-            FunctionCode::WriteMultipleRegisters => WRITE_MULTIPLE_REGISTERS_ID,
-        }
-    }
-
-    pub fn from_id(id: u8) -> Option<FunctionCode> {
-        match id {
-            READ_COILS_ID => Some(FunctionCode::ReadCoils),
-            READ_DISCRETE_INPUTS_ID => Some(FunctionCode::ReadDiscreteInputs),
-            READ_HOLDING_REGISTERS_ID => Some(FunctionCode::ReadHoldingRegisters),
-            READ_INPUT_REGISTERS_ID => Some(FunctionCode::ReadInputRegisters),
-            WRITE_SINGLE_COIL_ID => Some(FunctionCode::WriteSingleCoil),
-            WRITE_SINGLE_REGISTER_ID => Some(FunctionCode::WriteSingleRegister),
-            WRITE_MULTIPLE_COILS_ID => Some(FunctionCode::WriteMultipleCoils),
-            WRITE_MULTIPLE_REGISTERS_ID => Some(FunctionCode::WriteMultipleRegisters),
-            _ => None,
-        }
-    }
-
-    pub const fn name(self) -> &'static str {
-        match self {
-            FunctionCode::ReadCoils => "read coils",
-            FunctionCode::ReadDiscreteInputs => "read discrete inputs",
-            FunctionCode::ReadHoldingRegisters => "read holding registers",
-            FunctionCode::ReadInputRegisters => "read input registers",
-            FunctionCode::WriteSingleCoil => "write single coil",
-            FunctionCode::WriteSingleRegister => "write single register",
-            FunctionCode::WriteMultipleCoils => "write multiple coils",
-            FunctionCode::WriteMultipleRegisters => "write multiple registers",
-        }
-    }
-
-    pub const fn is_bit_read(self) -> bool {
-        matches!(
-            self,
-            FunctionCode::ReadCoils | FunctionCode::ReadDiscreteInputs
-        )
-    }
-
-    pub const fn is_register_read(self) -> bool {
-        matches!(
-            self,
-            FunctionCode::ReadHoldingRegisters | FunctionCode::ReadInputRegisters
-        )
-    }
-
-    pub const fn is_read(self) -> bool {
-        self.is_bit_read() || self.is_register_read()
-    }
-
-    pub const fn max_read_count(self) -> u16 {
-        if self.is_bit_read() {
-            MAX_BIT_READ
-        } else {
-            MAX_REGISTER_READ
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Exception {
-    pub function: u8,
-    pub code: u8,
-}
-
-pub fn exception_label(code: u8) -> Option<&'static str> {
-    match code {
-        0x01 => Some("Illegal Function"),
-        0x02 => Some("Illegal Data Address"),
-        0x03 => Some("Illegal Data Value"),
-        0x04 => Some("Server Device Failure"),
-        0x05 => Some("Acknowledge"),
-        0x06 => Some("Server Device Busy"),
-        0x07 => Some("Negative Acknowledge"),
-        0x08 => Some("Memory Parity Error"),
-        0x09 => Some("Reserved"),
-        0x0A => Some("Gateway Path Unavailable"),
-        0x0B => Some("Gateway Target Device Failed To Respond"),
-        _ => None,
-    }
-}
-
-impl Exception {
-    pub fn label(&self) -> &'static str {
-        exception_label(self.code).unwrap_or("unknown exception code")
-    }
-}
 
 pub fn pack_bits(bits: &[bool]) -> Vec<u8> {
     let mut out = vec![0u8; bits.len().div_ceil(8)];
@@ -347,6 +233,8 @@ impl fmt::Display for PduError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::codes::{FunctionCode, READ_HOLDING_REGISTERS_ID};
+    use crate::exceptions::{exception_label, Exception};
 
     fn regs(values: &[u16]) -> Vec<u8> {
         let mut pdu = vec![READ_HOLDING_REGISTERS_ID, (values.len() * 2) as u8];

@@ -102,7 +102,7 @@ pub fn frame(transaction_id: u16, unit: u8, pdu: &[u8]) -> Vec<u8> {
 
 pub fn regs_reply(transaction_id: u16, unit: u8, values: &[u16]) -> Vec<u8> {
     let mut pdu = vec![
-        crate::pdu::READ_HOLDING_REGISTERS_ID,
+        crate::codes::READ_HOLDING_REGISTERS_ID,
         (values.len() * 2) as u8,
     ];
     for value in values {
@@ -112,7 +112,7 @@ pub fn regs_reply(transaction_id: u16, unit: u8, values: &[u16]) -> Vec<u8> {
 }
 
 pub fn bits_reply(transaction_id: u16, unit: u8, data: &[u8]) -> Vec<u8> {
-    let mut pdu = vec![crate::pdu::READ_COILS_ID, data.len() as u8];
+    let mut pdu = vec![crate::codes::READ_COILS_ID, data.len() as u8];
     pdu.extend_from_slice(data);
     frame(transaction_id, unit, &pdu)
 }

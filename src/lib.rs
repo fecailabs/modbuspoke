@@ -1,7 +1,9 @@
 pub mod args;
 pub mod cli;
 pub mod client;
+pub mod codes;
 pub mod decode;
+pub mod exceptions;
 pub mod help;
 pub mod hex;
 pub mod jsonout;

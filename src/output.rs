@@ -1,5 +1,6 @@
+use crate::codes::FunctionCode;
 use crate::decode::Decoded;
-use crate::pdu::{exception_label, FunctionCode};
+use crate::exceptions::exception_label;
 use crate::scan::{ScanEntry, ScanOutcome};
 use std::fmt::Write as _;
 use std::io::Write as _;
@@ -272,7 +273,7 @@ fn paint(enabled: bool, code: &str, text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pdu::Exception;
+    use crate::exceptions::Exception;
 
     fn read_view() -> ReadOutput {
         ReadOutput {

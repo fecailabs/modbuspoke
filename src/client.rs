@@ -1,5 +1,7 @@
+use crate::codes::FunctionCode;
+use crate::exceptions::Exception;
 use crate::mbap::{FrameError, Header, HEADER_LEN, PROTOCOL_ID};
-use crate::pdu::{self, Exception, FunctionCode, PduError, Response};
+use crate::pdu::{self, PduError, Response};
 use std::fmt;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};

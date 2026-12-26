@@ -1,5 +1,7 @@
+use crate::codes::FunctionCode;
+use crate::exceptions::exception_label;
 use crate::mbap::{FrameError, Header, HEADER_LEN};
-use crate::pdu::{exception_label, unpack_bits, FunctionCode};
+use crate::pdu::unpack_bits;
 use std::fmt;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

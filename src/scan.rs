@@ -1,5 +1,6 @@
 use crate::client::{Client, ClientError};
-use crate::pdu::{Exception, FunctionCode};
+use crate::codes::FunctionCode;
+use crate::exceptions::Exception;
 use std::time::Duration;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

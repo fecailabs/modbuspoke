@@ -1,6 +1,6 @@
 use crate::decode::{Decoded, PduView};
+use crate::exceptions::exception_label;
 use crate::output::{ReadOutput, WriteKind, WriteVerdict};
-use crate::pdu::exception_label;
 use crate::scan::{ScanEntry, ScanOutcome};
 
 pub fn escape(text: &str) -> String {
@@ -222,8 +222,8 @@ pub fn decode(decoded: &Decoded) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pdu::Exception;
-    use crate::pdu::FunctionCode;
+    use crate::codes::FunctionCode;
+    use crate::exceptions::Exception;
 
     fn read_view() -> ReadOutput {
         ReadOutput {
