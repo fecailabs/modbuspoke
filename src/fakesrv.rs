@@ -28,25 +28,24 @@ impl FakeServer {
         thread::spawn(move || {
             for stream in listener.incoming() {
                 let Ok(mut stream) = stream else { continue };
-                let Some(request) = read_frame(&mut stream) else {
-                    continue;
-                };
-                let transaction_id = u16::from_be_bytes([request[0], request[1]]);
-                let unit_id = request[6];
-                recorded.lock().expect("lock tids").push(transaction_id);
-                let rule = per_unit.get(&unit_id).unwrap_or(&default);
-                let patch_tid = matches!(rule, Rule::Frame(_));
-                match rule {
-                    Rule::Frame(reply) | Rule::FrameRaw(reply) => {
-                        let mut bytes = reply.clone();
-                        if patch_tid {
-                            bytes[0] = request[0];
-                            bytes[1] = request[1];
+                while let Some(request) = read_frame(&mut stream) {
+                    let transaction_id = u16::from_be_bytes([request[0], request[1]]);
+                    let unit_id = request[6];
+                    recorded.lock().expect("lock tids").push(transaction_id);
+                    let rule = per_unit.get(&unit_id).unwrap_or(&default);
+                    let patch_tid = matches!(rule, Rule::Frame(_));
+                    match rule {
+                        Rule::Frame(reply) | Rule::FrameRaw(reply) => {
+                            let mut bytes = reply.clone();
+                            if patch_tid {
+                                bytes[0] = request[0];
+                                bytes[1] = request[1];
+                            }
+                            let _ = stream.write_all(&bytes);
                         }
-                        let _ = stream.write_all(&bytes);
+                        Rule::Close => break,
+                        Rule::Hang => hang(&mut stream),
                     }
-                    Rule::Close => {}
-                    Rule::Hang => hang(&mut stream),
                 }
             }
         });
