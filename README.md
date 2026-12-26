@@ -158,17 +158,21 @@ The crate builds as a library too. The modules map one-to-one onto the
 protocol layers:
 
 - `mbap` header encode/decode with strict length and protocol checks
-- `pdu` request builders, response parser, exception labels (codes 01-0B)
+- `codes` function codes with read limits and names
+- `pdu` request builders, response parser, bit packing
+- `exceptions` exception codes 01-0B with standard labels
 - `decode` offline whole-frame parser
 - `client` TcpStream client with transaction id tracking and echo verification
 - `scan` unit id enumeration
 - `output` and `jsonout` text and json rendering
 - `hex` frame hex codec
-- `args` and `cli` parsing, lab guard, dispatch
+- `args`, `flagparse`, `validators`, `help` parsing, value and unit
+  validation, the lab guard, and usage text
+- `cli` dispatch over the modes
 
 ```rust
 use modbuspoke::client::Client;
-use modbuspoke::pdu::FunctionCode;
+use modbuspoke::codes::FunctionCode;
 use std::time::Duration;
 
 let mut client = Client::connect("10.0.0.5", 502, Duration::from_secs(2), 1)?;
