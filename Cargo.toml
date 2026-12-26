@@ -1,0 +1,8 @@
+[package]
+name = "modbuspoke"
+version = "0.1.0"
+edition = "2021"
+description = "Modbus TCP master for authorised ICS lab assessments"
+license = "MIT"
+
+[dependencies]
