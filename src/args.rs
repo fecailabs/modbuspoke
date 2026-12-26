@@ -1,6 +1,5 @@
 use crate::codes::FunctionCode;
 use crate::hex;
-use crate::mbap::{HEADER_LEN, MAX_LENGTH};
 use std::fmt;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -170,7 +169,7 @@ pub fn parse_args(args: &[String]) -> Result<Parsed, CliError> {
         "read" => Invocation::Read(parse_read(&flags)?),
         "write" => Invocation::Write(parse_write(&flags)?),
         "scan" => Invocation::Scan(ScanArgs {
-            units: parse_units(
+            units: crate::validators::parse_units(
                 flags
                     .units
                     .as_deref()
@@ -178,7 +177,9 @@ pub fn parse_args(args: &[String]) -> Result<Parsed, CliError> {
             )?,
         }),
         "raw" => Invocation::Raw(RawArgs {
-            frame: network_frame(flags.hex.as_deref().ok_or(CliError::MissingFlag("--hex"))?)?,
+            frame: crate::validators::network_frame(
+                flags.hex.as_deref().ok_or(CliError::MissingFlag("--hex"))?,
+            )?,
         }),
         "decode" => Invocation::Decode(DecodeArgs {
             frame: hex::decode(flags.hex.as_deref().ok_or(CliError::MissingFlag("--hex"))?)
@@ -338,7 +339,10 @@ fn parse_write(flags: &RawFlags) -> Result<WriteArgs, CliError> {
     host_flag(flags)?;
     let address = flags.address.ok_or(CliError::MissingFlag("--addr"))?;
     let payload = match flags.function {
-        Some(crate::codes::WRITE_SINGLE_COIL_ID) => WritePayload::Coil(coil_value(flags)?),
+        Some(crate::codes::WRITE_SINGLE_COIL_ID) => {
+            let value = flags.value.ok_or(CliError::MissingFlag("--value"))?;
+            WritePayload::Coil(crate::validators::coil_value(value)?)
+        }
         Some(crate::codes::WRITE_SINGLE_REGISTER_ID) | None => {
             WritePayload::Register(flags.value.ok_or(CliError::MissingFlag("--value"))?)
         }
@@ -347,14 +351,14 @@ fn parse_write(flags: &RawFlags) -> Result<WriteArgs, CliError> {
                 .values
                 .as_deref()
                 .ok_or(CliError::MissingFlag("--values"))?;
-            WritePayload::Coils(coil_list(raw)?)
+            WritePayload::Coils(crate::validators::coil_list(raw)?)
         }
         Some(crate::codes::WRITE_MULTIPLE_REGISTERS_ID) => {
             let raw = flags
                 .values
                 .as_deref()
                 .ok_or(CliError::MissingFlag("--values"))?;
-            WritePayload::Registers(register_list(raw)?)
+            WritePayload::Registers(crate::validators::register_list(raw)?)
         }
         Some(other) => {
             return Err(CliError::Usage(format!(
@@ -370,117 +374,6 @@ fn parse_write(flags: &RawFlags) -> Result<WriteArgs, CliError> {
         address,
         payload,
     })
-}
-
-fn coil_value(flags: &RawFlags) -> Result<bool, CliError> {
-    let value = flags.value.ok_or(CliError::MissingFlag("--value"))?;
-    match value {
-        0 => Ok(false),
-        1 => Ok(true),
-        other => Err(CliError::Usage(format!(
-            "fc5 coil value must be 0 or 1, got {other}"
-        ))),
-    }
-}
-
-fn coil_list(raw: &str) -> Result<Vec<bool>, CliError> {
-    let values = register_list(raw)?;
-    let mut bits = Vec::with_capacity(values.len());
-    for value in values {
-        match value {
-            0 => bits.push(false),
-            1 => bits.push(true),
-            other => {
-                return Err(CliError::Usage(format!(
-                    "fc15 coil values must be 0 or 1, got {other}"
-                )));
-            }
-        }
-    }
-    Ok(bits)
-}
-
-fn register_list(raw: &str) -> Result<Vec<u16>, CliError> {
-    let mut values = Vec::new();
-    for part in raw.split(',') {
-        let part = part.trim();
-        if part.is_empty() {
-            return Err(CliError::Usage("empty value in list".to_string()));
-        }
-        let value = part.parse::<u16>().map_err(|_| CliError::BadNumber {
-            flag: "--values",
-            value: part.to_string(),
-            want: "register value 0-65535",
-        })?;
-        values.push(value);
-    }
-    if values.is_empty() {
-        return Err(CliError::Usage("empty value list".to_string()));
-    }
-    Ok(values)
-}
-
-fn parse_units(spec: &str) -> Result<Vec<u8>, CliError> {
-    let mut units = Vec::new();
-    for part in spec.split(',') {
-        let part = part.trim();
-        let (first, last) = match part.split_once('-') {
-            Some((a, b)) => (parse_unit(a)?, parse_unit(b)?),
-            None => {
-                let unit = parse_unit(part)?;
-                (unit, unit)
-            }
-        };
-        if first > last {
-            return Err(CliError::BadUnits(format!(
-                "descending range {first}-{last}"
-            )));
-        }
-        units.extend(first..=last);
-    }
-    units.sort_unstable();
-    units.dedup();
-    if units.is_empty() {
-        return Err(CliError::BadUnits("empty unit list".to_string()));
-    }
-    Ok(units)
-}
-
-fn parse_unit(raw: &str) -> Result<u8, CliError> {
-    if raw.is_empty() {
-        return Err(CliError::BadUnits("empty unit in list".to_string()));
-    }
-    let unit = raw
-        .parse::<u8>()
-        .map_err(|_| CliError::BadUnits(format!("cannot parse unit {raw:?} as a number 0-255")))?;
-    if unit == 0 || unit > 247 {
-        return Err(CliError::BadUnits(format!(
-            "unit {unit} outside 1-247 (0 is broadcast)"
-        )));
-    }
-    Ok(unit)
-}
-
-fn network_frame(spec: &str) -> Result<Vec<u8>, CliError> {
-    let frame = hex::decode(spec).map_err(CliError::BadHex)?;
-    if frame.len() < HEADER_LEN {
-        return Err(CliError::Usage(format!(
-            "raw frame must include a {HEADER_LEN} byte mbap header, got {} bytes",
-            frame.len()
-        )));
-    }
-    let length = u16::from_be_bytes([frame[4], frame[5]]);
-    if length < 2 || length as usize != frame.len() - HEADER_LEN + 1 {
-        return Err(CliError::Usage(format!(
-            "raw mbap length field {length} does not match the frame body"
-        )));
-    }
-    if length > MAX_LENGTH {
-        return Err(CliError::Usage(format!(
-            "raw mbap length field {length} exceeds {MAX_LENGTH}"
-        )));
-    }
-    Ok(frame)
 }
 
 fn host_flag(flags: &RawFlags) -> Result<(), CliError> {
@@ -637,19 +530,19 @@ mod tests {
         };
         assert_eq!(args.units, vec![1, 2, 3, 5, 7]);
 
-        assert_eq!(parse_units("247"), Ok(vec![247]));
+        assert_eq!(crate::validators::parse_units("247"), Ok(vec![247]));
         assert_eq!(
-            parse_units("9-7"),
+            crate::validators::parse_units("9-7"),
             Err(CliError::BadUnits("descending range 9-7".to_string()))
         );
         assert_eq!(
-            parse_units("0"),
+            crate::validators::parse_units("0"),
             Err(CliError::BadUnits(
                 "unit 0 outside 1-247 (0 is broadcast)".to_string()
             ))
         );
         assert_eq!(
-            parse_units("300"),
+            crate::validators::parse_units("300"),
             Err(CliError::BadUnits(
                 "cannot parse unit \"300\" as a number 0-255".to_string()
             ))

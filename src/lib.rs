@@ -11,6 +11,7 @@ pub mod mbap;
 pub mod output;
 pub mod pdu;
 pub mod scan;
+pub mod validators;
 
 #[cfg(test)]
 mod e2e;
