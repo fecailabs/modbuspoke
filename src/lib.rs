@@ -1,4 +1,5 @@
 pub mod client;
+pub mod decode;
 pub mod hex;
 pub mod mbap;
 pub mod pdu;
