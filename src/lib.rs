@@ -4,6 +4,7 @@ pub mod client;
 pub mod codes;
 pub mod decode;
 pub mod exceptions;
+pub mod flagparse;
 pub mod help;
 pub mod hex;
 pub mod jsonout;

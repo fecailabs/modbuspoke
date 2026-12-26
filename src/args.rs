@@ -1,4 +1,5 @@
 use crate::codes::FunctionCode;
+use crate::flagparse::RawFlags;
 use crate::hex;
 use std::fmt;
 use std::path::PathBuf;
@@ -130,27 +131,6 @@ impl fmt::Display for CliError {
     }
 }
 
-#[derive(Default)]
-struct RawFlags {
-    host: Option<String>,
-    port: Option<u16>,
-    unit: Option<u8>,
-    function: Option<u8>,
-    start: Option<u16>,
-    count: Option<u16>,
-    address: Option<u16>,
-    value: Option<u16>,
-    values: Option<String>,
-    units: Option<String>,
-    hex: Option<String>,
-    timeout: Option<f64>,
-    out: Option<PathBuf>,
-    json: bool,
-    quiet: bool,
-    no_color: bool,
-    lab: bool,
-}
-
 pub fn parse_args(args: &[String]) -> Result<Parsed, CliError> {
     let Some(mode) = args.first() else {
         return Err(CliError::Usage(format!(
@@ -163,7 +143,7 @@ pub fn parse_args(args: &[String]) -> Result<Parsed, CliError> {
         "read" | "write" | "scan" | "raw" | "decode" => {}
         other => return Err(CliError::UnknownMode(other.to_string())),
     }
-    let flags = collect_flags(&args[1..])?;
+    let flags = crate::flagparse::collect_flags(&args[1..])?;
     let globals = build_globals(&flags)?;
     let invocation = match mode.as_str() {
         "read" => Invocation::Read(parse_read(&flags)?),
@@ -188,111 +168,6 @@ pub fn parse_args(args: &[String]) -> Result<Parsed, CliError> {
         _ => unreachable!("mode validated above"),
     };
     Ok(Parsed::Command(invocation, globals))
-}
-
-fn collect_flags(args: &[String]) -> Result<RawFlags, CliError> {
-    let mut flags = RawFlags::default();
-    let mut index = 0;
-    while index < args.len() {
-        let arg = args[index].as_str();
-        match arg {
-            "--host" => flags.host = Some(take(args, &mut index, "--host")?),
-            "-p" => flags.port = Some(parse_num("-p", &take(args, &mut index, "-p")?, "tcp port")?),
-            "-u" => {
-                let unit = parse_num::<u8>("-u", &take(args, &mut index, "-u")?, "unit id")?;
-                if unit == 0 {
-                    return Err(CliError::Usage(
-                        "unit id 0 is the broadcast address; use 1-247".to_string(),
-                    ));
-                }
-                flags.unit = Some(unit);
-            }
-            "-f" => {
-                flags.function = Some(parse_num(
-                    "-f",
-                    &take(args, &mut index, "-f")?,
-                    "function code",
-                )?)
-            }
-            "--fc" => {
-                flags.function = Some(parse_num(
-                    "--fc",
-                    &take(args, &mut index, "--fc")?,
-                    "function code",
-                )?)
-            }
-            "--start" => {
-                flags.start = Some(parse_num(
-                    "--start",
-                    &take(args, &mut index, "--start")?,
-                    "address",
-                )?)
-            }
-            "--count" => {
-                flags.count = Some(parse_num(
-                    "--count",
-                    &take(args, &mut index, "--count")?,
-                    "count",
-                )?)
-            }
-            "--addr" => {
-                flags.address = Some(parse_num(
-                    "--addr",
-                    &take(args, &mut index, "--addr")?,
-                    "address",
-                )?)
-            }
-            "--value" => {
-                flags.value = Some(parse_num(
-                    "--value",
-                    &take(args, &mut index, "--value")?,
-                    "register value",
-                )?)
-            }
-            "--values" => flags.values = Some(take(args, &mut index, "--values")?),
-            "--units" => flags.units = Some(take(args, &mut index, "--units")?),
-            "--hex" => flags.hex = Some(take(args, &mut index, "--hex")?),
-            "--lab" => flags.lab = true,
-            "-t" => {
-                let raw = take(args, &mut index, "-t")?;
-                let secs: f64 = parse_num("-t", &raw, "timeout seconds")?;
-                if !secs.is_finite() || secs <= 0.0 || secs > MAX_TIMEOUT_SECS {
-                    return Err(CliError::Usage(format!(
-                        "flag -t: timeout {raw} must be in (0, {MAX_TIMEOUT_SECS}] seconds"
-                    )));
-                }
-                flags.timeout = Some(secs);
-            }
-            "--json" => flags.json = true,
-            "-q" => flags.quiet = true,
-            "-nc" => flags.no_color = true,
-            "-o" => flags.out = Some(PathBuf::from(take(args, &mut index, "-o")?)),
-            other => return Err(CliError::UnknownFlag(other.to_string())),
-        }
-        index += 1;
-    }
-    Ok(flags)
-}
-
-fn take(args: &[String], index: &mut usize, flag: &'static str) -> Result<String, CliError> {
-    let value = args
-        .get(*index + 1)
-        .ok_or(CliError::MissingValue(flag))?
-        .clone();
-    *index += 1;
-    Ok(value)
-}
-
-fn parse_num<T: std::str::FromStr>(
-    flag: &'static str,
-    raw: &str,
-    want: &'static str,
-) -> Result<T, CliError> {
-    raw.parse::<T>().map_err(|_| CliError::BadNumber {
-        flag,
-        value: raw.to_string(),
-        want,
-    })
 }
 
 fn build_globals(flags: &RawFlags) -> Result<Globals, CliError> {
