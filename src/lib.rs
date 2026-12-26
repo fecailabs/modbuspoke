@@ -1,5 +1,7 @@
+pub mod args;
 pub mod client;
 pub mod decode;
+pub mod help;
 pub mod hex;
 pub mod jsonout;
 pub mod mbap;
