@@ -1,3 +1,4 @@
 fn main() {
-    println!("modbuspoke {}", modbuspoke::VERSION);
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    std::process::exit(modbuspoke::cli::run(&argv));
 }

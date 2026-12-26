@@ -1,4 +1,5 @@
 pub mod args;
+pub mod cli;
 pub mod client;
 pub mod decode;
 pub mod help;
@@ -8,6 +9,9 @@ pub mod mbap;
 pub mod output;
 pub mod pdu;
 pub mod scan;
+
+#[cfg(test)]
+mod e2e;
 
 #[cfg(test)]
 mod fakesrv;
